@@ -80,6 +80,7 @@ import { usePickupCoverage } from '@/hooks/usePickupCoverage';
 import { rateOriginFor, rateOriginNote, rateRouteNote } from '@shared/rateOrigin';
 import { lbToKg, inToCm } from '@/lib/units';
 import { apiRequest } from '@/lib/queryClient';
+import { useSupportContacts } from '@/hooks/useSupportContacts';
 import { parseApiErrorCode, parseApiErrorMessage } from '@/lib/apiError';
 import { AskBiaLink } from '@/components/bia/AskBiaLink';
 import { openBia, usePublishBiaScreen } from '@/lib/biaStore';
@@ -235,14 +236,20 @@ interface OrderCreateResponse {
    * accounts opened here rather than linked to an existing ITD login. Those
    * orders are docketed later by ops and there is nothing to say about it.
    * `failed` means the booking is fine and only the AWB is missing.
+   * `pending` means ITD was slow and the server is still waiting for its
+   * answer: the success screen polls the order until the AWB lands.
    */
   docket?: {
-    status: 'issued' | 'failed' | 'skipped';
+    status: 'issued' | 'pending' | 'failed' | 'skipped';
     awb_no: string | null;
     message: string | null;
   };
   message?: string;
 }
+
+/** Success-screen wait for a late AWB: 30 × 5 s covers the server's 2 min. */
+const AWB_POLL_MS = 5_000;
+const AWB_POLL_LIMIT = 30;
 
 const BOMBINO_BLUE = '#14567C';
 const BEST_GREEN = '#166534';
@@ -502,8 +509,47 @@ export default function CreateShipment() {
   const [currentStep, setCurrentStep] = useState(1);
   const [newOrderNo, setNewOrderNo] = useState('');
   const [newAwbNo, setNewAwbNo] = useState('');
+  /** ITD answered too slowly for the booking; its AWB is still on its way. */
+  const [awbPending, setAwbPending] = useState(false);
+  /** Polled the full window and no AWB came: the spinner stops, support stays. */
+  const [awbLate, setAwbLate] = useState(false);
+  const support = useSupportContacts();
   const [newBoxLabel, setNewBoxLabel] = useState(false);
   const [docketMessage, setDocketMessage] = useState('');
+
+  // A slow ITD answer (BOM-100352: 33 s) is still saved by the server, up to
+  // ~2 min after the booking's own 15 s wait. Poll the order for it so the AWB
+  // appears here rather than only later in Orders. If the window runs out with
+  // no AWB, the customer is told to contact support with the order ID.
+  useEffect(() => {
+    if (!awbPending || !newOrderNo) return;
+    let polls = 0;
+    let stopped = false;
+    const timer = window.setInterval(() => {
+      polls += 1;
+      if (polls > AWB_POLL_LIMIT) {
+        window.clearInterval(timer);
+        setAwbPending(false);
+        setAwbLate(true);
+        return;
+      }
+      void fetch(`/api/orders/${encodeURIComponent(newOrderNo)}`, { credentials: 'include' })
+        .then((res) => (res.ok ? (res.json() as Promise<{ order?: { awb_no?: string | null } }>) : null))
+        .then((data) => {
+          const awb = data?.order?.awb_no;
+          if (stopped || !awb) return;
+          window.clearInterval(timer);
+          setNewAwbNo(awb);
+          setAwbPending(false);
+        })
+        .catch(() => undefined);
+    }, AWB_POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [awbPending, newOrderNo]);
+
   const [newOrderId, setNewOrderId] = useState('');
   const [submitError, setSubmitError] = useState('');
   /** The catalogued code behind `submitError`, for "Ask BIA"; null when it has none. */
@@ -1133,6 +1179,8 @@ export default function CreateShipment() {
       setNewOrderNo(data.order.order_no);
       setNewOrderId(data.order.id);
       setNewAwbNo(data.docket?.status === 'issued' ? data.docket.awb_no ?? '' : '');
+      setAwbPending(data.docket?.status === 'pending');
+      setAwbLate(false);
       setNewBoxLabel(data.boxLabel === true);
       setDocketMessage(data.docket?.status === 'failed' ? data.docket.message ?? '' : '');
 
@@ -1527,6 +1575,55 @@ export default function CreateShipment() {
                 <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
                   Carrier tracking opens once we collect your parcel.
                 </p>
+              </div>
+            )}
+
+            {/* ITD did not answer inside the booking's 15 s. Shown at once:
+                the AWB may still arrive (the awbPending effect polls for it)
+                and the customer can wait or leave; support is offered straight
+                away rather than after the wait. Ops already has the order
+                flagged (metadata.docket_error). */}
+            {!newAwbNo && (awbPending || awbLate) && (
+              <div
+                className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5"
+                data-testid={awbPending ? 'card-awb-pending' : 'card-awb-late'}
+              >
+                <div className="flex items-center gap-2">
+                  {awbPending && (
+                    <Loader2 className="w-4 h-4 shrink-0 animate-spin text-amber-800" aria-hidden />
+                  )}
+                  <p className="text-xs font-semibold text-amber-900">
+                    {awbPending
+                      ? 'Your airway bill is being generated…'
+                      : 'Airway bill not generated yet'}
+                  </p>
+                </div>
+                <p className="text-[11px] text-amber-800/90 mt-1 leading-relaxed">
+                  Your order is booked. The carrier is taking longer than usual to issue the
+                  airway bill. You can wait here or close this screen; it will show in your
+                  orders once issued. If it does not appear, contact our support team with
+                  order ID <span className="font-semibold">{newOrderNo}</span>.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <a
+                    href={support.telHref}
+                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    data-testid="link-awb-support-call"
+                  >
+                    Call {support.officeLabel}
+                  </a>
+                  <a
+                    href={`${support.waHref}&text=${encodeURIComponent(
+                      `Hi, my order ${newOrderNo} was booked but no airway bill was generated.`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    data-testid="link-awb-support-whatsapp"
+                  >
+                    WhatsApp support
+                  </a>
+                </div>
               </div>
             )}
 

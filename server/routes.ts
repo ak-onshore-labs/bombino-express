@@ -3708,6 +3708,7 @@ export async function registerRoutes(
       // our QR box label instead (server/routes/parcel.ts).
       boxLabel:
         docket.status !== "issued" &&
+        docket.status !== "pending" &&
         (await boxLabelEligible({ awb_no: null, status: bookedOrder.status, user_id: bookedOrder.user_id })),
       // A refusal goes out as the customer's note (shared/docketError.ts), never
       // as ITD's raw reply: that carries HTTP codes and JSON, and is ops' to read.

@@ -111,7 +111,13 @@ export function warnIfDocketAtBookingEnabled(): void {
  * leaving it to look like an ordinary pre-docket booking.
  */
 type BookingDocketOutcome = {
-  status: "issued" | "failed" | "skipped";
+  /**
+   * `pending`: ITD did not answer inside the booking's 15 s but is still being
+   * listened to (docketFiling `awaitLateAnswer`). The success screen polls the
+   * order for the AWB instead of showing nothing (BOM-100352: AWB landed 33 s
+   * after booking, the customer never saw it there).
+   */
+  status: "issued" | "pending" | "failed" | "skipped";
   awb_no: string | null;
   message: string | null;
 };
@@ -148,6 +154,8 @@ export async function docketAtBooking(
     case "issued":
       return { status: "issued", awb_no: result.awb_no, message: null };
     case "failed":
+      // A timeout is not a refusal: the late answer is still being waited for.
+      if (result.stage === "timeout") return { status: "pending", awb_no: null, message: null };
       return { status: "failed", awb_no: null, message: result.message };
     default:
       // No ITD login of their own (filed by ops), or already being filed.
