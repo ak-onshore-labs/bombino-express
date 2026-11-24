@@ -18,7 +18,7 @@ import { TestBadge } from '@/components/ops/TestBadge';
 import { getOrderStatusLabel } from '@/lib/orderStatus';
 import { formatInr } from '@/lib/orderDetail';
 import { cn } from '@/lib/utils';
-import type { OpsAgentCancellation, OpsBoardOrder } from '@/hooks/useOpsOrders';
+import { itdAwbIssue, type OpsAgentCancellation, type OpsBoardOrder } from '@/hooks/useOpsOrders';
 
 /** Where the agent was when they cancelled, as the branch would say it. */
 const CANCELLED_AT: Record<string, string> = {
@@ -218,6 +218,7 @@ export function OpsOrderCard({ order }: { order: OpsBoardOrder }) {
     .filter(Boolean)
     .join(', ');
   const agentCancel = order.agent_cancellation?.open ? order.agent_cancellation : null;
+  const itdIssue = itdAwbIssue(order);
   // The one problem worth a flag up top; the rows below say the detail. An
   // agent's cancellation first: it is the newest news and needs a call.
   const issue = agentCancel
@@ -228,7 +229,7 @@ export function OpsOrderCard({ order }: { order: OpsBoardOrder }) {
         ? 'No agent'
         : order.docket_error
           ? 'AWB issue'
-          : null;
+          : itdIssue;
 
   return (
     <Link
@@ -325,6 +326,19 @@ export function OpsOrderCard({ order }: { order: OpsBoardOrder }) {
         {order.awb_no && (
           <Row icon={FileText} label="AWB">
             AWB {order.awb_no}
+          </Row>
+        )}
+        {/* ITD issued the AWB but its US carrier booking failed (no
+            forwarding number or label), or ITD sent a warning with it.
+            ITD still calls that a success, so only this says so. */}
+        {itdIssue && (
+          <Row
+            icon={AlertTriangle}
+            label="ITD problem"
+            alert
+            testId={`ops-itd-issue-${order.order_no}`}
+          >
+            {itdIssue === 'No forwarding' ? 'No forwarding no. / label' : 'ITD warning on AWB'}
           </Row>
         )}
         {/* This order was meant to carry an AWB from the moment it was booked

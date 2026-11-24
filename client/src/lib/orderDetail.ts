@@ -237,7 +237,7 @@ export function formatInr(amount: number | null | undefined): string | null {
 }
 
 /** Instant in India. Ops board, dashboard, and ledger share this — do not copy. */
-export function formatIst(iso: string | null): string {
+export function formatIst(iso: string | null, opts: { seconds?: boolean } = {}): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -245,6 +245,9 @@ export function formatIst(iso: string | null): string {
     month: 'short',
     hour: 'numeric',
     minute: '2-digit',
+    // Ops timelines: two events in the same minute (order created, AWB late
+    // from ITD) need the seconds to read in order.
+    ...(opts.seconds ? { second: '2-digit' as const } : {}),
   });
 }
 

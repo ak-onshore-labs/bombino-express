@@ -47,6 +47,15 @@ export type OpsBoardOrder = {
   docket_error_problems?: string[];
   /** Who acts next: "auto" (retrying by itself), "ops", or "check_itd". */
   docket_retry?: string | null;
+  /** ITD's forwarding (US carrier) number, when the AWB came with one. */
+  forwarding_no?: string | null;
+  /**
+   * A postal-service AWB ITD issued without its forwarding booking: no
+   * forwarding number, no forwarding label (shared/itdForwarding.ts).
+   */
+  forwarding_missing?: boolean;
+  /** What ITD reported alongside an AWB it still issued (e.g. the refusal). */
+  forwarding_warnings?: string[];
   /**
    * An agent cancelled this pickup. On board rows only while the branch still
    * has to act; on the order page always, with `open` saying which.
@@ -536,4 +545,16 @@ export function useOpsAssign(orderId: string | undefined) {
       void queryClient.invalidateQueries({ queryKey: OPS_ORDERS_EXPORT_KEY });
     },
   });
+}
+
+/**
+ * The flag for an AWB that ITD issued with a problem: no forwarding booking
+ * (no forwarding number or label), or a warning ITD sent with the AWB. Null
+ * when the AWB came back clean.
+ */
+export function itdAwbIssue(order: OpsBoardOrder): 'No forwarding' | 'ITD warning' | null {
+  if (!order.awb_no) return null;
+  if (order.forwarding_missing) return 'No forwarding';
+  if ((order.forwarding_warnings?.length ?? 0) > 0) return 'ITD warning';
+  return null;
 }

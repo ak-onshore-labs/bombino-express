@@ -69,6 +69,8 @@ const ORDER_CSV_HEADERS = [
   'pickup_date',
   'awb_no',
   'docket_error',
+  'forwarding_no',
+  'itd_problem',
 ] as const;
 
 function orderToCsvRow(order: OpsBoardOrder): (string | number)[] {
@@ -95,6 +97,12 @@ function orderToCsvRow(order: OpsBoardOrder): (string | number)[] {
     order.pickup_date ?? '',
     order.awb_no ?? '',
     order.docket_error ?? '',
+    order.forwarding_no ?? '',
+    order.awb_no && (order.forwarding_missing || (order.forwarding_warnings?.length ?? 0) > 0)
+      ? [order.forwarding_missing ? 'No forwarding number/label' : '', ...(order.forwarding_warnings ?? [])]
+          .filter(Boolean)
+          .join('; ')
+      : '',
   ];
 }
 

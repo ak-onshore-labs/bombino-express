@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import {
+  itdAwbIssue,
   opsOrderDetailKey,
   useOpsOrderAction,
   useOpsOrderDetail,
@@ -446,7 +447,7 @@ export default function OpsOrderDetail() {
       ? 'No agent'
       : order.docket_error && !order.awb_no
         ? 'AWB issue'
-        : null;
+        : itdAwbIssue(order);
   const senderPhone =
     (order.user_id ? order.customer_phone : order.guest_phone)?.trim() || null;
 
@@ -577,6 +578,45 @@ export default function OpsOrderDetail() {
         </div>
       )}
 
+      {/* ITD issued the AWB but said something was wrong with it. Most often
+          the US carrier refused the forwarding booking (shared/itdForwarding.ts):
+          no forwarding number, no forwarding label, and the parcel cannot go
+          to the US like that. ITD calls the docket a success regardless, so
+          nothing else on this page would show it. */}
+      {itdAwbIssue(order) && (
+        <div
+          className="rounded-md border border-destructive bg-destructive/10 px-4 py-3 mb-4"
+          data-testid="ops-order-itd-issue"
+        >
+          <p className="text-[11px] uppercase tracking-[0.14em] font-bold text-destructive">
+            {order.forwarding_missing
+              ? 'No forwarding number or label from ITD'
+              : 'ITD reported a problem with this AWB'}
+          </p>
+          {order.forwarding_missing && (
+            <p className="text-sm font-semibold text-foreground mt-1 leading-snug">
+              ITD issued AWB {order.awb_no}, but the US carrier booking failed, so there is no
+              forwarding number or forwarding label.
+            </p>
+          )}
+          {(order.forwarding_warnings?.length ?? 0) > 0 && (
+            <div className="mt-1.5">
+              <p className="text-xs text-muted-foreground">ITD said:</p>
+              <ul className="list-disc pl-5 text-sm text-foreground space-y-0.5 break-words" data-testid="ops-order-itd-warnings">
+                {order.forwarding_warnings!.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="text-xs text-foreground mt-1.5 leading-relaxed">
+            {order.forwarding_missing
+              ? 'Ask ITD to change the vendor / re-create the forwarding booking for this AWB on their portal. Do not file a new docket: the AWB already exists.'
+              : 'Check this AWB on the ITD portal before the parcel moves.'}
+          </p>
+        </div>
+      )}
+
       {availableActions.length > 0 && (
         <section
           className={`mb-4 rounded-md border border-border bg-white p-4 transition-shadow duration-300 ${scanFocus ? 'ring-4 ring-[#F2A123]/40' : ''}`}
@@ -676,6 +716,12 @@ export default function OpsOrderDetail() {
           <Fact label="Final (after weighing)" value={formatMoney(order.final_amount)} />
           <Fact label="Actual weight" value={order.actual_weight != null ? `${order.actual_weight} kg` : 'Not weighed'} />
           <Fact label="AWB" value={order.awb_no ?? '—'} />
+          {order.awb_no && (
+            <Fact
+              label="Forwarding no."
+              value={order.forwarding_no ?? (order.forwarding_missing ? 'Not created by ITD' : '—')}
+            />
+          )}
         </InfoCard>
 
         <InfoCard title="Receiver (USA)">
@@ -786,7 +832,7 @@ export default function OpsOrderDetail() {
                   <p className="text-sm text-muted-foreground mt-0.5">{ev.note}</p>
                 )}
                 <p className="text-[11px] font-medium text-muted-foreground mt-1 tabular-nums">
-                  {formatWhen(ev.created_at)}
+                  {formatIst(ev.created_at, { seconds: true })}
                 </p>
               </li>
             ))}

@@ -26,6 +26,7 @@ import {
 import { nowInIst, startOfIstDayIso } from "../shared/istTime.js";
 import { isTestAwb, isTestOrderMetadata } from "../shared/testOrders.js";
 import { pointsUsedOf } from "../shared/rewards.js";
+import { docketForwarding, type DocketForwarding } from "../shared/itdForwarding.js";
 import { getUserContactsByIds, toOrder, type OrderRow } from "./ordersDb.js";
 import { reconcilePaymentStatus } from "./paymentsDb.js";
 
@@ -35,7 +36,7 @@ const EXPORT_PAGE_SIZE = 1000;
 // origin_address: where the parcel is in India — the branch's view of an
 // order. The US receiver means nothing to the person running pickups.
 const BOARD_COLUMNS =
-  "id, order_no, user_id, guest_ref, guest_name, guest_email, guest_phone, status, created_at, pickup_request, pickup_date, payment_method, payment_status, is_cod, quoted_amount, final_amount, consignee, agent_id, awb_no, metadata, origin_address:addresses(address_line_2, city, pincode)";
+  "id, order_no, user_id, guest_ref, guest_name, guest_email, guest_phone, status, created_at, pickup_request, pickup_date, payment_method, payment_status, is_cod, quoted_amount, final_amount, consignee, agent_id, awb_no, metadata, origin_address:addresses(address_line_2, city, pincode), dispatch_type:items->>dispatch_type, itd_test:itd_docket_response->test, itd_awb:itd_docket_response->data->>awb_no, itd_forwarding_no:itd_docket_response->data->>forwording_no, itd_errors:itd_docket_response->errors";
 
 const DETAIL_COLUMNS =
   "id, order_no, user_id, guest_ref, guest_name, guest_email, guest_phone, status, pickup_request, pickup_date, origin_address_id, consignee, items, booked_weight, quoted_amount, packaging_required, payment_method, payment_status, is_cod, agent_id, actual_weight, final_amount, awb_no, itd_docket_response, metadata, created_at, updated_at";
@@ -104,6 +105,12 @@ export type OpsBoardOrder = {
   docket_error_problems: string[];
   /** Who acts next on a failed docket: "auto", "ops" or "check_itd". */
   docket_retry: string | null;
+  /** ITD's forwarding (US carrier) number, when the AWB came with one. */
+  forwarding_no: string | null;
+  /** A postal-service AWB without a forwarding number or label (shared/itdForwarding.ts). */
+  forwarding_missing: boolean;
+  /** What ITD reported alongside an AWB it still issued. */
+  forwarding_warnings: string[];
   /** An agent cancelled this pickup and the branch has yet to act on it. */
   agent_cancellation: OpsAgentCancellation | null;
   /** Booked on a test number (shared/testOrders.ts). */
@@ -156,6 +163,12 @@ export type OpsOrderDetail = {
   docket_error_problems: string[];
   /** Who acts next on a failed docket: "auto", "ops" or "check_itd". */
   docket_retry: string | null;
+  /** ITD's forwarding (US carrier) number, when the AWB came with one. */
+  forwarding_no: string | null;
+  /** A postal-service AWB without a forwarding number or label (shared/itdForwarding.ts). */
+  forwarding_missing: boolean;
+  /** What ITD reported alongside an AWB it still issued. */
+  forwarding_warnings: string[];
   /** An agent's cancellation, open or already dealt with. */
   agent_cancellation: OpsAgentCancellation | null;
   created_at: string;
@@ -256,6 +269,30 @@ function parseNullableString(value: unknown): string | null {
   return trimmed !== "" ? trimmed : null;
 }
 
+/**
+ * The board reads only the forwarding bits of the stored ITD answer, not the
+ * whole thing (it carries the label PDFs), so the answer is rebuilt from them.
+ */
+function boardForwarding(row: Record<string, unknown>): DocketForwarding {
+  if (!row.itd_awb) return docketForwarding(null, null);
+  return docketForwarding(
+    {
+      test: row.itd_test,
+      errors: row.itd_errors,
+      data: { awb_no: row.itd_awb, forwording_no: row.itd_forwarding_no },
+    },
+    { dispatch_type: row.dispatch_type }
+  );
+}
+
+function forwardingFields(f: DocketForwarding): {
+  forwarding_no: string | null;
+  forwarding_missing: boolean;
+  forwarding_warnings: string[];
+} {
+  return { forwarding_no: f.number, forwarding_missing: f.missing, forwarding_warnings: f.warnings };
+}
+
 function mapBoardRow(row: Record<string, unknown>): OpsBoardOrder {
   return {
     id: String(row.id),
@@ -287,6 +324,7 @@ function mapBoardRow(row: Record<string, unknown>): OpsBoardOrder {
     docket_error_hint: docketErrorHint(row.metadata),
     docket_error_problems: docketErrorProblems(row.metadata),
     docket_retry: docketErrorRetry(row.metadata),
+    ...forwardingFields(boardForwarding(row)),
     agent_cancellation: agentCancellationFor(row, true),
     is_test: isTestOrderMetadata(row.metadata),
     points_used: pointsUsedOf(row.metadata),
@@ -343,6 +381,7 @@ function mapDetailRow(row: Record<string, unknown>): OpsOrderDetail {
     docket_error_hint: docketErrorHint(row.metadata),
     docket_error_problems: docketErrorProblems(row.metadata),
     docket_retry: docketErrorRetry(row.metadata),
+    ...forwardingFields(docketForwarding(row.itd_docket_response, row.items)),
     agent_cancellation: agentCancellationFor(row, false),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),

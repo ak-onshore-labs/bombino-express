@@ -2,7 +2,7 @@ import { Link, useLocation } from 'wouter';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OpsSenderCell } from '@/components/ops/OpsSenderCell';
 import { TestBadge } from '@/components/ops/TestBadge';
-import type { OpsBoardOrder } from '@/hooks/useOpsOrders';
+import { itdAwbIssue, type OpsBoardOrder } from '@/hooks/useOpsOrders';
 import {
   formatInr,
   formatIst,
@@ -23,7 +23,23 @@ function stageLabel(status: string): string {
 }
 
 function AwbCell({ order }: { order: OpsBoardOrder }) {
-  if (order.awb_no) return <span className="font-mono text-[13px]">{order.awb_no}</span>;
+  if (order.awb_no) {
+    const itdIssue = itdAwbIssue(order);
+    return (
+      <span className="inline-flex flex-col">
+        <span className="font-mono text-[13px]">{order.awb_no}</span>
+        {itdIssue && (
+          <span
+            className="text-[11px] font-semibold text-destructive"
+            title={order.forwarding_warnings?.join('; ')}
+            data-testid={`ops-itd-issue-row-${order.order_no}`}
+          >
+            {itdIssue}
+          </span>
+        )}
+      </span>
+    );
+  }
   if (!order.docket_error) return <span className="text-muted-foreground">Not yet</span>;
   return (
     <span
