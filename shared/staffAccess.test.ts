@@ -8,6 +8,7 @@ import {
   can,
   canSeeTab,
   isCityScoped,
+  roleCovers,
 } from './staffAccess.js';
 import { roleSatisfies } from './orderContract.js';
 
@@ -60,6 +61,23 @@ test('KYC documents: super admin, support and KYC reviewers, never admin', () =>
   assert.equal(can('admin', 'kyc.view'), false);
   assert.equal(can('branch_manager', 'kyc.view'), false);
   assert.equal(can('accounts', 'kyc.view'), false);
+  assert.equal(can('accounts_kyc', 'kyc.view'), true);
+});
+
+test('Accounts / Finance & KYC: everything accounts and a KYC reviewer can do, nothing more', () => {
+  for (const tab of [...OPS_TABS_BY_ROLE.accounts, ...OPS_TABS_BY_ROLE.kyc_reviewer]) {
+    assert.ok(canSeeTab('accounts_kyc', tab), tab);
+  }
+  assert.equal(OPS_TABS_BY_ROLE.accounts_kyc.length, new Set([...OPS_TABS_BY_ROLE.accounts, ...OPS_TABS_BY_ROLE.kyc_reviewer]).size);
+  assert.equal(can('accounts_kyc', 'payments.view'), true);
+  assert.equal(can('accounts_kyc', 'applications.review'), true);
+  assert.equal(can('accounts_kyc', 'orders.act'), false);
+  assert.equal(can('accounts_kyc', 'users.view'), false);
+  assert.ok(assignableRoles('super_admin').includes('accounts_kyc'));
+  assert.equal(roleCovers('accounts_kyc', 'accounts'), true);
+  assert.equal(roleCovers('accounts_kyc', 'kyc_reviewer'), true);
+  assert.equal(roleCovers('accounts_kyc', 'customer_support'), false);
+  assert.equal(roleCovers('accounts', 'kyc_reviewer'), false);
 });
 
 test('admins and branch managers create agents, super admins any staff but another super admin', () => {

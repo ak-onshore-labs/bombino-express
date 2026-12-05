@@ -24,6 +24,7 @@ export const OPS_ROLES = [
   'customer_support',
   'accounts',
   'kyc_reviewer',
+  'accounts_kyc',
 ] as const;
 
 export type OpsRole = (typeof OPS_ROLES)[number];
@@ -48,6 +49,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   customer_support: 'Customer Support & KYC',
   accounts: 'Accounts / Finance',
   kyc_reviewer: 'KYC / Onboarding',
+  accounts_kyc: 'Accounts / Finance & KYC',
   agent: 'Pickup Agent',
 };
 
@@ -87,6 +89,9 @@ export const OPS_TABS_BY_ROLE: Record<OpsRole, readonly OpsTab[]> = {
   ],
   accounts: ['dashboard', 'transactions', 'dispatched', 'customers'],
   kyc_reviewer: ['applications', 'customers', 'guests'],
+  // Someone on both the accounts and the KYC team (Team Review sheet, 5 Dec
+  // 2026): every Accounts tab plus the KYC reviewer's.
+  accounts_kyc: ['dashboard', 'transactions', 'dispatched', 'customers', 'guests', 'applications'],
 };
 
 export function canSeeTab(role: string | null | undefined, tab: OpsTab): boolean {
@@ -155,7 +160,23 @@ export const OPS_PERMISSIONS_BY_ROLE: Record<OpsRole, readonly OpsPermission[]> 
   // "Dispatched and Customers are view only."
   accounts: ['orders.view', 'payments.view', 'customers.view'],
   kyc_reviewer: ['customers.view', 'guests.view', 'applications.review', 'kyc.view'],
+  accounts_kyc: [
+    'orders.view', 'payments.view', 'customers.view', 'guests.view', 'applications.review', 'kyc.view',
+  ],
 };
+
+/**
+ * Roles that also do another role's job, so they hear that role's staff alerts
+ * too (server/notifyStaff.ts).
+ */
+const ALSO_COVERS: Partial<Record<OpsRole, readonly OpsRole[]>> = {
+  accounts_kyc: ['accounts', 'kyc_reviewer'],
+};
+
+/** Whether someone with `role` does the job of `target`: the same role, or one it covers. */
+export function roleCovers(role: OpsRole, target: OpsRole): boolean {
+  return role === target || (ALSO_COVERS[role]?.includes(target) ?? false);
+}
 
 export function can(role: string | null | undefined, permission: OpsPermission): boolean {
   return isOpsRole(role) && OPS_PERMISSIONS_BY_ROLE[role].includes(permission);

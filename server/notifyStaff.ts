@@ -42,7 +42,7 @@ import type { Order } from "../shared/orderContract.js";
 import { readAgentCancellation, readCancellationRequest } from "../shared/orderContract.js";
 import { explainDocketError } from "../shared/docketError.js";
 import { hubCityForId } from "../shared/hubs.js";
-import { OPS_ROLES, isOpsRole, type OpsRole } from "../shared/staffAccess.js";
+import { OPS_ROLES, isOpsRole, roleCovers, type OpsRole } from "../shared/staffAccess.js";
 import { isTestOrderMetadata } from "../shared/testOrders.js";
 import { pickupCity } from "./assignableAgents.js";
 import { dbClient, logDbError } from "./db/client.js";
@@ -120,7 +120,7 @@ async function loadStaff(): Promise<StaffMember[]> {
 /** Who hears it. Pure; exported for the tests. */
 export function pickStaff(staff: StaffMember[], audience: Audience, city: string | null, test: boolean): StaffMember[] {
   const side = staff.filter((s) => s.test === test);
-  const chosen = side.filter((s) => audience.roles.includes(s.role));
+  const chosen = side.filter((s) => audience.roles.some((role) => roleCovers(s.role, role)));
   if (audience.branch) {
     chosen.push(...side.filter((s) => s.role === "branch_manager" && city !== null && s.city === city));
   }

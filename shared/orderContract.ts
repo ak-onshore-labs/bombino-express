@@ -62,7 +62,8 @@ export type Role =
   | 'branch_manager'
   | 'customer_support'
   | 'accounts'
-  | 'kyc_reviewer';
+  | 'kyc_reviewer'
+  | 'accounts_kyc';
 
 export const ROLES: readonly Role[] = [
   'customer',
@@ -73,6 +74,7 @@ export const ROLES: readonly Role[] = [
   'customer_support',
   'accounts',
   'kyc_reviewer',
+  'accounts_kyc',
 ] as const;
 
 export function isRole(value: unknown): value is Role {
@@ -85,7 +87,7 @@ export function isRole(value: unknown): value is Role {
  * helper rather than baked into each transition row so the roles that move
  * orders change in one place. Note this is *not* a general hierarchy — an
  * admin is not an agent, because ops must never claim a pickup on an agent's
- * behalf (§1). Customer support, accounts and KYC reviewers match no row:
+ * behalf (§1). Customer support, accounts and KYC reviewers (and accounts_kyc) match no row:
  * they see orders but never move them (shared/staffAccess.ts).
  */
 export function roleSatisfies(callerRole: Role, requiredRole: Role): boolean {

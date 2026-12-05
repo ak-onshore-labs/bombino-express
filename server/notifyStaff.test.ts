@@ -43,6 +43,14 @@ test("test orders reach test staff only, real orders real staff only", () => {
   assert.deepEqual(ids(pickStaff(STAFF, { roles: ["accounts"] }, null, true)), ["admin-test"]);
 });
 
+test("an Accounts / Finance & KYC person hears both teams' alerts, once", () => {
+  const both = [...STAFF, { id: "acc-kyc", phone: "9800000009", role: "accounts_kyc" as const, city: null, test: false }];
+  assert.deepEqual(ids(pickStaff(both, { roles: ["kyc_reviewer"] }, null, false)), ["acc-kyc"]);
+  assert.deepEqual(ids(pickStaff(both, { roles: ["accounts", "admin"] }, null, false)), ["acc-kyc", "accounts", "admin"]);
+  assert.deepEqual(ids(pickStaff(both, { roles: ["customer_support", "kyc_reviewer"] }, null, false)), ["acc-kyc", "support"]);
+  assert.deepEqual(ids(pickStaff(both, { roles: ["customer_support"] }, null, false)), ["support"]);
+});
+
 test("nobody in the roles: admins, then super admins", () => {
   assert.deepEqual(ids(pickStaff(STAFF, { roles: ["kyc_reviewer"] }, null, false)), ["admin"]);
   const noAdmins = [

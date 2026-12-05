@@ -16,7 +16,7 @@ test('each role lands in its own app', () => {
   assert.equal(landingPathForRole('accounts'), '/ops/dashboard');
   // No dashboard: lands on the review queue.
   assert.equal(landingPathForRole('kyc_reviewer'), '/ops/applications');
-  for (const role of ['branch_manager', 'customer_support', 'accounts', 'kyc_reviewer']) {
+  for (const role of ['branch_manager', 'customer_support', 'accounts', 'kyc_reviewer', 'accounts_kyc']) {
     assert.equal(surfaceForRole(role), 'ops', role);
   }
   assert.equal(landingPathForRole('customer'), '/home');
