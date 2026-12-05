@@ -13,6 +13,8 @@ delete process.env.GOOGLE_APP_PASS;
 delete process.env.google_app_pass;
 delete process.env.SMTP_USER;
 delete process.env.SMTP_PASS;
+delete process.env.RESEND_API_KEY;
+for (const v of ["SMTP_CUSTOMER_HOST", "SMTP_CUSTOMER_PORT", "SMTP_CUSTOMER_USER", "SMTP_CUSTOMER_PASS"]) delete process.env[v];
 
 const { scrubSecrets, sendMail, isMailerConfigured, mailSender } = await import("./mailer.js");
 const {
@@ -161,6 +163,65 @@ test("a Google app password sets up Gmail SMTP, but only with the account it bel
     delete process.env.MAIL_FROM;
   }
   assert.equal(isMailerConfigured(), false);
+});
+
+test("Bombino's own mailbox (SMTP_CUSTOMER_*) wins over Gmail, only when all four are set", () => {
+  const vars = ["SMTP_CUSTOMER_HOST", "SMTP_CUSTOMER_PORT", "SMTP_CUSTOMER_USER", "SMTP_CUSTOMER_PASS"] as const;
+  try {
+    process.env.google_app_pass = "abcd efgh ijkl mnop";
+    process.env.SMTP_USER = "alerts@example.com";
+    process.env.SMTP_CUSTOMER_HOST = "smtp.office365.com";
+    process.env.SMTP_CUSTOMER_PORT = "587";
+    process.env.SMTP_CUSTOMER_USER = "donotreply@example.com";
+    assert.equal(mailSender(), "Bombino Express <alerts@example.com>", "three of four: still Gmail");
+    process.env.SMTP_CUSTOMER_PASS = "pw";
+    assert.equal(mailSender(), "Bombino Express <donotreply@example.com>");
+  } finally {
+    delete process.env.google_app_pass;
+    delete process.env.SMTP_USER;
+    for (const v of vars) delete process.env[v];
+  }
+});
+
+test("with a Resend key, mail goes over HTTPS from the Bombino address, and errors never carry the key", async () => {
+  const realFetch = globalThis.fetch;
+  const calls: { url: string; init: RequestInit }[] = [];
+  let reply: Response = new Response(JSON.stringify({ id: "re_123" }), { status: 200 });
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return reply;
+  }) as typeof fetch;
+  try {
+    process.env.RESEND_API_KEY = "re_secret_key";
+    process.env.SMTP_USER = "alerts@example.com";
+    process.env.google_app_pass = "abcd efgh ijkl mnop";
+    assert.equal(isMailerConfigured(), true);
+    assert.equal(mailSender(), "Bombino Express <donotreply@bombinoexp.com>", "Resend wins over SMTP");
+
+    const ok = await sendMail({
+      to: "a@example.com, b@example.com",
+      subject: "s",
+      text: "t",
+      html: "h",
+      attachments: [{ filename: "c.pdf", content: Buffer.from("pdf"), contentType: "application/pdf" }],
+    });
+    assert.deepEqual(ok, { ok: true, messageId: "re_123" });
+    assert.equal(calls[0].url, "https://api.resend.com/emails");
+    assert.equal((calls[0].init.headers as Record<string, string>).Authorization, "Bearer re_secret_key");
+    const body = JSON.parse(String(calls[0].init.body));
+    assert.deepEqual(body.to, ["a@example.com", "b@example.com"]);
+    assert.equal(body.from, "Bombino Express <donotreply@bombinoexp.com>");
+    assert.deepEqual(body.attachments, [{ filename: "c.pdf", content: Buffer.from("pdf").toString("base64"), content_type: "application/pdf" }]);
+
+    reply = new Response(JSON.stringify({ name: "validation_error", message: "bad key re_secret_key, body had Pa55" }), { status: 403 });
+    const bad = await sendMail({ to: "a@example.com", subject: "s", text: "t", html: "h", secrets: ["Pa55"] });
+    assert.deepEqual(bad, { ok: false, error: "Resend 403: bad key [redacted], body had [redacted]" });
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.SMTP_USER;
+    delete process.env.google_app_pass;
+  }
 });
 
 test("the team's new-application email: contact details and a link, nothing injected", () => {
