@@ -34,7 +34,7 @@ Behind `ACCOUNT_REVIEW=1`. Off by default, and signup works exactly as before.
    number or login already linked to someone else, writes the account with the
    password encrypted, moves the documents, identity numbers and guest orders
    onto it, copies the Aadhaar for customs, and sends the email.
-5. **Email** (Bombino SMTP): the ITD login email and password, account type,
+5. **Email** (Resend, or SMTP without it): the ITD login email and password, account type,
    customer code, documents on file (last four digits only, no attachments),
    and the signed contract PDF. The customer signs in to the app with their
    mobile number as before.
@@ -106,10 +106,15 @@ Errors from approve worth showing as they come: `ITD_LOGIN_FAILED`,
 1. Run `migrations/add_account_applications.sql`.
 2. Merge with Arbaaz's ops console branch. Only `opsNav.ts` and `routes.ops.tsx`
    are touched on both sides.
-3. Mail. For now a Google account sends everything: `SMTP_USER` (the account)
-   and `GOOGLE_APP_PASS` (its app password). Later, `SMTP_*` and `MAIL_FROM`
-   from Bombino, with SPF/DKIM/DMARC on their domain. Without mail, approval
-   still works and the email can be resent later.
+3. Mail, first match wins:
+   - `RESEND_API_KEY`: Resend's HTTPS API, from
+     `donotreply@bombinoexp.com`. Needs bombinoexp.com verified in Resend
+     (SPF + DKIM DNS records). Use this on Railway: its Hobby plan blocks
+     outbound SMTP ports.
+   - `SMTP_CUSTOMER_HOST/PORT/USER/PASS` (all four): Bombino's Microsoft 365
+     mailbox, the one the website sends from.
+   - `SMTP_USER` + `GOOGLE_APP_PASS` (or `SMTP_*` + `MAIL_FROM`).
+   Without mail, approval still works and the email can be resent later.
 4. Run `migrations/add_ops_settings.sql`, then set who hears about new
    applications on the Applications page ("New-application emails", with a
    "Send a test" button). Until then `APPLICATION_ALERT_EMAILS` is the fallback.
