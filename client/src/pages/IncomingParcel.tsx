@@ -128,8 +128,10 @@ export default function IncomingParcel() {
                   </button>
                   <ShareTrackingButton
                     awb={awb}
-                    className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"
-                    iconClassName="w-3.5 h-3.5"
+                    variant="pill"
+                    status={statusText}
+                    from={parcel.sender_city ? `${parcel.sender_city}, India` : undefined}
+                    to={[parcel.receiver_city, parcel.receiver_country].filter(Boolean).join(', ')}
                   />
                 </div>
               )}

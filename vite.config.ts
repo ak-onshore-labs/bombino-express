@@ -5,8 +5,6 @@ import path from "path";
 import { execSync } from "child_process";
 import { readFileSync } from "fs";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
-import { metaImagesPlugin } from "./vite-plugin-meta-images";
-
 // Which build is running, baked in at build time (client/src/lib/buildInfo.ts).
 // Railway sets RAILWAY_GIT_COMMIT_SHA itself; locally the commit comes from git.
 function buildCommit(): string {
@@ -38,18 +36,6 @@ export default defineConfig({
     react(),
     runtimeErrorOverlay(),
     tailwindcss(),
-    metaImagesPlugin(),
-    ...(process.env.NODE_ENV !== "production" &&
-    process.env.REPL_ID !== undefined
-      ? [
-          await import("@replit/vite-plugin-cartographer").then((m) =>
-            m.cartographer(),
-          ),
-          await import("@replit/vite-plugin-dev-banner").then((m) =>
-            m.devBanner(),
-          ),
-        ]
-      : []),
   ],
   resolve: {
     alias: {

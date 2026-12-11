@@ -26,6 +26,7 @@ import { ShareTrackingButton } from '@/components/ShareTrackingButton';
 import { hasInAppHistory } from '@/lib/navHistory';
 import {
   getDocketValue,
+  latestDocketEvent,
   mapEvents,
   trackingKey,
   useAwbTracking,
@@ -64,13 +65,10 @@ function TopBar({
   onBack,
   onRefresh,
   isFetching,
-  shareAwb,
 }: {
   onBack: () => void;
   onRefresh?: () => void;
   isFetching?: boolean;
-  /** Set only once there is tracking to share. */
-  shareAwb?: string;
 }) {
   return (
     <div className="flex items-center justify-between mb-7 md:mb-10">
@@ -97,13 +95,6 @@ function TopBar({
           {isFetching ? 'Refreshing' : 'Refresh'}
         </button>
       )}
-      {shareAwb && (
-        <ShareTrackingButton
-          awb={shareAwb}
-          className="text-muted-foreground hover:text-foreground transition-colors px-2 py-1.5 rounded-lg"
-          iconClassName="w-3.5 h-3.5"
-        />
-      )}
       <AskBiaTopButton withLabel />
       </div>
     </div>
@@ -119,6 +110,7 @@ function ShipmentHero({
   statusTone,
   fromLine,
   toLine,
+  shareable = false,
 }: {
   awb: string;
   copied: boolean;
@@ -127,6 +119,8 @@ function ShipmentHero({
   statusTone: ReturnType<typeof getStatusColor>;
   fromLine?: string;
   toLine?: string;
+  /** Set only once there is tracking to share. */
+  shareable?: boolean;
 }) {
   return (
     <section className="space-y-6 md:space-y-7">
@@ -162,6 +156,15 @@ function ShipmentHero({
                 <Copy className="w-4 h-4" />
               )}
             </button>
+            {shareable && (
+              <ShareTrackingButton
+                awb={awb}
+                variant="pill"
+                status={statusLabel}
+                from={fromLine}
+                to={toLine}
+              />
+            )}
           </div>
         </div>
         <StatusBadge status={statusLabel} tone={statusTone} className="shrink-0 mb-1" />
@@ -330,7 +333,7 @@ export default function ShipmentDetails() {
     const rawState = data.currentStatus;
     return (
       <PageShell>
-        <TopBar onBack={handleBack} onRefresh={invalidateTrack} isFetching={isFetching} shareAwb={awb} />
+        <TopBar onBack={handleBack} onRefresh={invalidateTrack} isFetching={isFetching} />
 
         <ShipmentHero
           awb={awb}
@@ -338,6 +341,7 @@ export default function ShipmentDetails() {
           onCopy={copyAWB}
           statusLabel={getStatusLabel(rawState)}
           statusTone={getStatusColor(rawState)}
+          shareable
         />
 
         <div className="mt-8 rounded-lg border border-amber-200 bg-amber-50/60 p-4">
@@ -386,12 +390,10 @@ export default function ShipmentDetails() {
   const info = trackingData.docket_info ?? [];
   const docketEvents = trackingData.docket_events ?? [];
   const events = mapEvents(docketEvents);
-  const lastEv = docketEvents.length > 0 ? docketEvents[docketEvents.length - 1] : undefined;
   const rawStateForBadge =
-    (lastEv?.event_state?.trim() || getDocketValue(info, 'Status') || 'INTRANSIT').trim() ||
-    'INTRANSIT';
+    latestDocketEvent(docketEvents)?.event_state?.trim() || getDocketValue(info, 'Status') || 'INTRANSIT';
 
-  const currentStatus = getDocketValue(info, 'Status') || getStatusLabel(rawStateForBadge);
+  const currentStatus = getStatusLabel(rawStateForBadge);
   const fromCountry = getDocketValue(info, 'Origin');
   const toCountry = getDocketValue(info, 'Destination');
   const fromCity = getDocketValue(info, 'Shipper City');
@@ -410,7 +412,9 @@ export default function ShipmentDetails() {
   const fromLine = joinLocationParts(fromCity, fromCountry);
   const toLine = joinLocationParts(toCity, toCountry);
   const consigneeLocation = joinLocationParts(toCity, consigneeState, consigneeCountry);
-  const isHoldOrException = currentStatus === 'Customs Hold' || currentStatus === 'Exception';
+  const holdStatus = [currentStatus, getDocketValue(info, 'Status')].find(
+    (s) => s === 'Customs Hold' || s === 'Exception'
+  );
   const forwardingNo = trackingData.forwarding_no?.trim() ?? '';
 
   const shipmentFields = [
@@ -431,24 +435,25 @@ export default function ShipmentDetails() {
 
   return (
     <PageShell>
-      <TopBar onBack={handleBack} onRefresh={invalidateTrack} isFetching={isFetching} shareAwb={awb} />
+      <TopBar onBack={handleBack} onRefresh={invalidateTrack} isFetching={isFetching} />
 
       <ShipmentHero
         awb={awb}
         copied={copied}
         onCopy={copyAWB}
-        statusLabel={getStatusLabel(rawStateForBadge)}
+        statusLabel={currentStatus}
         statusTone={getStatusColor(rawStateForBadge)}
         fromLine={fromLine}
         toLine={toLine}
+        shareable
       />
 
-      {isHoldOrException && (
+      {holdStatus && (
         <div className="mt-8 rounded-lg border border-red-200 bg-red-50/60 p-4">
           <div className="flex gap-3">
             <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
             <div className="text-sm">
-              <p className="font-semibold text-red-700">{currentStatus}</p>
+              <p className="font-semibold text-red-700">{holdStatus}</p>
               <p className="text-xs text-red-600/90 mt-1 leading-relaxed">
                 Please contact support for details on this shipment.
               </p>

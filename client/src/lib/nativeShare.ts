@@ -79,27 +79,26 @@ function isUserCancel(err: unknown): boolean {
 }
 
 /**
- * Share a link: the app shell's share sheet, then the browser's, then a copy
- * to the clipboard. A user backing out of the sheet is 'cancelled', not a
- * reason to copy.
+ * Share a message that carries its own link: the app shell's share sheet, then
+ * the browser's, then a copy to the clipboard. No separate `url`, or apps that
+ * append it would show the link twice. A user backing out of the sheet is
+ * 'cancelled', not a reason to copy.
  */
 export async function shareLink({
   title,
   text,
-  url,
 }: {
   title: string;
   text: string;
-  url: string;
 }): Promise<ShareLinkResult> {
   try {
     const Share = getCapacitorShare();
     if (Share) {
-      await Share.share({ title, text, url, dialogTitle: title });
+      await Share.share({ title, text, dialogTitle: title });
       return 'shared';
     }
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      await navigator.share({ title, text, url });
+      await navigator.share({ title, text });
       return 'shared';
     }
   } catch (err) {
@@ -108,7 +107,7 @@ export async function shareLink({
 
   try {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return 'failed';
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(text);
     return 'copied';
   } catch {
     return 'failed';

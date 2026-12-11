@@ -2907,17 +2907,14 @@ export async function registerRoutes(
         );
         const first = data[0];
         const events = first?.docket_events ?? [];
-        const latestStatus =
-          events.length > 0
-            ? String((events[events.length - 1] as { event_state?: string }).event_state ?? "")
-                .trim() || "INTRANSIT"
-            : "INTRANSIT";
+        const latest = latestScan(events);
+        const latestStatus = latest?.state || "INTRANSIT";
         const trackedAt = new Date().toISOString();
         void upsertTrackingEvents(trackingNo, events);
         void updateShipmentTrackingStatus(trackingNo, latestStatus, trackedAt);
         // ITD has the parcel but our order is not dispatched yet: catch up first,
         // so the reward points below can land on a dispatched order.
-        void syncOrderWithCarrier(trackingNo, latestScan(events)).then(() =>
+        void syncOrderWithCarrier(trackingNo, latest).then(() =>
           // Delivered (or returned, lost…) lands or forfeits the order's reward points.
           rewardsOnTrackingState(trackingNo, latestStatus)
         );

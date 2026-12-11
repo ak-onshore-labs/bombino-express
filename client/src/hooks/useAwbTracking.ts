@@ -70,9 +70,25 @@ export function mapEvents(docketEvents: DocketEvent[]): TrackingEvent[] {
 }
 
 /**
+ * The newest scan that has a state, by `event_at`; a tie goes to the later one
+ * in the array. ITD lists events newest first, so the array's last element is
+ * the oldest scan. Same rule as the server's `latestScan`.
+ */
+export function latestDocketEvent(events: DocketEvent[]): DocketEvent | undefined {
+  let best: { t: number; event: DocketEvent } | undefined;
+  for (const event of events) {
+    if (!event?.event_state?.trim()) continue;
+    const parsed = event.event_at ? new Date(event.event_at).getTime() : NaN;
+    const t = Number.isFinite(parsed) ? parsed : -Infinity;
+    if (!best || t >= best.t) best = { t, event };
+  }
+  return best?.event;
+}
+
+/**
  * The carrier's latest scan state, across both response shapes.
  *
- * The last docket event wins, then the docket's own Status field. Used to
+ * The newest docket event wins, then the docket's own Status field. Used to
  * decide whether this shipment is still worth polling; null means "cannot
  * tell", which is treated as still moving.
  */
@@ -81,10 +97,10 @@ export function latestScanState(data: TrackingResponse | undefined): string | nu
   if (data.fromCache) return data.currentStatus?.trim() || null;
   const result = data.results?.[0];
   if (!result) return null;
-  const events = result.docket_events ?? [];
-  const last = events.length > 0 ? events[events.length - 1] : undefined;
   return (
-    last?.event_state?.trim() || getDocketValue(result.docket_info ?? [], 'Status') || null
+    latestDocketEvent(result.docket_events ?? [])?.event_state?.trim() ||
+    getDocketValue(result.docket_info ?? [], 'Status') ||
+    null
   );
 }
 

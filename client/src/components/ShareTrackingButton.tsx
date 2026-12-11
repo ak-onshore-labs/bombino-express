@@ -5,16 +5,46 @@ import { shareLink } from '@/lib/nativeShare';
 import { trackingShareUrl } from '@/lib/publicSite';
 import { cn } from '@/lib/utils';
 
-/** Shares the public tracking page for `awb`. Styling comes from the screen it sits on. */
+function shareMessage({
+  awb,
+  url,
+  status,
+  from,
+  to,
+}: {
+  awb: string;
+  url: string;
+  status?: string;
+  from?: string;
+  to?: string;
+}): string {
+  const lines = ['Bombino Express | Shipment Tracking', `AWB: ${awb}`];
+  if (status?.trim()) lines.push(`Status: ${status.trim()}`);
+  if (from?.trim()) lines.push(`From: ${from.trim()}`);
+  if (to?.trim()) lines.push(`To: ${to.trim()}`);
+  lines.push('', 'Track your shipment live:', url);
+  return lines.join('\n');
+}
+
+/**
+ * Shares the public tracking page for `awb`. `pill` brings its own styling so
+ * every screen's AWB row matches; `icon` and `label` take it from the screen.
+ */
 export function ShareTrackingButton({
   awb,
+  status,
+  from,
+  to,
   variant = 'icon',
   className,
   iconClassName,
   testId = 'button-share-tracking',
 }: {
   awb: string;
-  variant?: 'icon' | 'label';
+  status?: string;
+  from?: string;
+  to?: string;
+  variant?: 'icon' | 'label' | 'pill';
   className?: string;
   iconClassName?: string;
   testId?: string;
@@ -28,11 +58,10 @@ export function ShareTrackingButton({
     const url = trackingShareUrl(awb);
     try {
       const result = await shareLink({
-        title: 'Bombino Express tracking',
-        text: `Track Bombino Express shipment ${awb}`,
-        url,
+        title: `Bombino Express shipment ${awb}`,
+        text: shareMessage({ awb, url, status, from, to }),
       });
-      if (result === 'copied') toast({ title: 'Link copied', description: url });
+      if (result === 'copied') toast({ title: 'Tracking details copied', description: url });
       else if (result === 'failed') toast({ title: 'Could not share', variant: 'destructive' });
     } finally {
       busy.current = false;
@@ -43,12 +72,18 @@ export function ShareTrackingButton({
     <button
       type="button"
       onClick={() => void share()}
-      className={cn('inline-flex items-center justify-center gap-1.5', className)}
+      className={cn(
+        'inline-flex items-center justify-center gap-1.5',
+        variant === 'pill' &&
+          'h-7 px-2.5 rounded-full bg-[#14567C]/10 text-[#14567C] text-xs font-semibold hover:bg-[#14567C]/15 transition-colors',
+        className
+      )}
       aria-label={variant === 'icon' ? 'Share tracking link' : undefined}
       data-testid={testId}
     >
-      <Share2 className={cn('w-4 h-4', iconClassName)} aria-hidden />
+      <Share2 className={cn(variant === 'pill' ? 'w-3.5 h-3.5' : 'w-4 h-4', iconClassName)} aria-hidden />
       {variant === 'label' && 'Share tracking'}
+      {variant === 'pill' && 'Share'}
     </button>
   );
 }

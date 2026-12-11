@@ -1217,6 +1217,9 @@ export default function OrderDetails() {
             </Link>
             <ShareTrackingButton
               awb={order.awb_no}
+              status={headline}
+              from={originLine}
+              to={destLine}
               variant="label"
               className="h-11 px-4 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold text-foreground hover:bg-muted/40 transition-colors"
               iconClassName="text-muted-foreground"
