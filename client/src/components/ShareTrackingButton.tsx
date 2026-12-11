@@ -5,6 +5,19 @@ import { shareLink } from '@/lib/nativeShare';
 import { trackingShareUrl } from '@/lib/publicSite';
 import { cn } from '@/lib/utils';
 
+/** "NEW YORK, USA" as "New York, USA": title case, but short letter codes stay capitals. */
+function placeCase(place: string): string {
+  return place
+    .trim()
+    .split(/(\s+|,)/)
+    .map((word) =>
+      /^[A-Za-z]{1,3}$/.test(word) && word === word.toUpperCase()
+        ? word
+        : word.replace(/[A-Za-z]+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    )
+    .join('');
+}
+
 function shareMessage({
   awb,
   url,
@@ -20,8 +33,8 @@ function shareMessage({
 }): string {
   const lines = ['Bombino Express | Shipment Tracking', `AWB: ${awb}`];
   if (status?.trim()) lines.push(`Status: ${status.trim()}`);
-  if (from?.trim()) lines.push(`From: ${from.trim()}`);
-  if (to?.trim()) lines.push(`To: ${to.trim()}`);
+  if (from?.trim()) lines.push(`From: ${placeCase(from)}`);
+  if (to?.trim()) lines.push(`To: ${placeCase(to)}`);
   lines.push('', 'Track your shipment live:', url);
   return lines.join('\n');
 }
