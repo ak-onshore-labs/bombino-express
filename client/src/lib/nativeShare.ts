@@ -68,3 +68,49 @@ export function shareViaCapacitor(
 ): Promise<boolean> {
   return shareFileViaCapacitor({ fileName, mimeType: 'application/pdf', data: base64, title });
 }
+
+export type ShareLinkResult = 'shared' | 'copied' | 'cancelled' | 'failed';
+
+function isUserCancel(err: unknown): boolean {
+  if (err instanceof Error && err.name === 'AbortError') return true;
+  const message =
+    err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  return /cancel/i.test(message);
+}
+
+/**
+ * Share a link: the app shell's share sheet, then the browser's, then a copy
+ * to the clipboard. A user backing out of the sheet is 'cancelled', not a
+ * reason to copy.
+ */
+export async function shareLink({
+  title,
+  text,
+  url,
+}: {
+  title: string;
+  text: string;
+  url: string;
+}): Promise<ShareLinkResult> {
+  try {
+    const Share = getCapacitorShare();
+    if (Share) {
+      await Share.share({ title, text, url, dialogTitle: title });
+      return 'shared';
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      await navigator.share({ title, text, url });
+      return 'shared';
+    }
+  } catch (err) {
+    if (isUserCancel(err)) return 'cancelled';
+  }
+
+  try {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) return 'failed';
+    await navigator.clipboard.writeText(url);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}

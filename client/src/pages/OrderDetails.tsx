@@ -72,6 +72,7 @@ import {
 } from '@/hooks/useCustomerOrders';
 import { useSupportContacts } from '@/hooks/useSupportContacts';
 import { AskBiaTopButton } from '@/components/bia/AskBiaTopButton';
+import { ShareTrackingButton } from '@/components/ShareTrackingButton';
 import {
   Group,
   HUB_STATUSES,
@@ -1204,15 +1205,23 @@ export default function OrderDetails() {
         </div>
 
         {isDispatched && order.awb_no && (
-          <Link
-            href={`/shipment/${encodeURIComponent(order.awb_no)}`}
-            className="mt-3 flex items-center justify-center gap-1.5 h-11 rounded-lg text-sm font-semibold text-white transition-colors hover:bg-[#2F4468]"
-            style={{ backgroundColor: NAVY }}
-            data-testid="link-track-awb"
-          >
-            Live tracking
-            <ArrowRight className="w-4 h-4" aria-hidden />
-          </Link>
+          <div className="mt-3 flex gap-2">
+            <Link
+              href={`/shipment/${encodeURIComponent(order.awb_no)}`}
+              className="flex-1 flex items-center justify-center gap-1.5 h-11 rounded-lg text-sm font-semibold text-white transition-colors hover:bg-[#2F4468]"
+              style={{ backgroundColor: NAVY }}
+              data-testid="link-track-awb"
+            >
+              Live tracking
+              <ArrowRight className="w-4 h-4" aria-hidden />
+            </Link>
+            <ShareTrackingButton
+              awb={order.awb_no}
+              variant="label"
+              className="h-11 px-4 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold text-foreground hover:bg-muted/40 transition-colors"
+              iconClassName="text-muted-foreground"
+            />
+          </div>
         )}
 
         <div className="mt-5">

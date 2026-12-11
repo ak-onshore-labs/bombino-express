@@ -22,6 +22,8 @@ import { useAppStore } from '@/lib/store';
 import { useSupportContacts } from '@/hooks/useSupportContacts';
 import whatsAppLogo from '@/assets/WhatsApp.svg.png';
 import { ShipmentDocuments } from '@/components/ShipmentDocuments';
+import { ShareTrackingButton } from '@/components/ShareTrackingButton';
+import { hasInAppHistory } from '@/lib/navHistory';
 import {
   getDocketValue,
   mapEvents,
@@ -62,10 +64,13 @@ function TopBar({
   onBack,
   onRefresh,
   isFetching,
+  shareAwb,
 }: {
   onBack: () => void;
   onRefresh?: () => void;
   isFetching?: boolean;
+  /** Set only once there is tracking to share. */
+  shareAwb?: string;
 }) {
   return (
     <div className="flex items-center justify-between mb-7 md:mb-10">
@@ -91,6 +96,13 @@ function TopBar({
           <RefreshCw className={cn('w-3.5 h-3.5', isFetching && 'animate-spin')} />
           {isFetching ? 'Refreshing' : 'Refresh'}
         </button>
+      )}
+      {shareAwb && (
+        <ShareTrackingButton
+          awb={shareAwb}
+          className="text-muted-foreground hover:text-foreground transition-colors px-2 py-1.5 rounded-lg"
+          iconClassName="w-3.5 h-3.5"
+        />
       )}
       <AskBiaTopButton withLabel />
       </div>
@@ -256,8 +268,9 @@ export default function ShipmentDetails() {
   };
 
   const handleBack = () => {
-    if (window.history.length > 1) window.history.back();
-    else setLocation('/home');
+    // Opened straight from a shared link: there is no screen of ours to go back to.
+    if (hasInAppHistory()) window.history.back();
+    else setLocation('/home', { replace: true });
   };
 
   // ─── Loading ─────────────────────────────────────────────────────────────
@@ -317,7 +330,7 @@ export default function ShipmentDetails() {
     const rawState = data.currentStatus;
     return (
       <PageShell>
-        <TopBar onBack={handleBack} onRefresh={invalidateTrack} isFetching={isFetching} />
+        <TopBar onBack={handleBack} onRefresh={invalidateTrack} isFetching={isFetching} shareAwb={awb} />
 
         <ShipmentHero
           awb={awb}
@@ -418,7 +431,7 @@ export default function ShipmentDetails() {
 
   return (
     <PageShell>
-      <TopBar onBack={handleBack} onRefresh={invalidateTrack} isFetching={isFetching} />
+      <TopBar onBack={handleBack} onRefresh={invalidateTrack} isFetching={isFetching} shareAwb={awb} />
 
       <ShipmentHero
         awb={awb}

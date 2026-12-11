@@ -5,6 +5,7 @@ import { ArrowLeft, Copy, MapPin, PackageOpen } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { BottomNav } from '@/components/BottomNav';
 import { SideMenu } from '@/components/SideMenu';
+import { ShareTrackingButton } from '@/components/ShareTrackingButton';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TrackingTimeline } from '@/components/TrackingTimeline';
 import { Button } from '@/components/ui/button';
@@ -125,6 +126,11 @@ export default function IncomingParcel() {
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
+                  <ShareTrackingButton
+                    awb={awb}
+                    className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"
+                    iconClassName="w-3.5 h-3.5"
+                  />
                 </div>
               )}
 

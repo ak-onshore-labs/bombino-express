@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { verifySession } from "./lib/session";
+import { markInAppNavigation } from "./lib/navHistory";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -201,12 +202,25 @@ function SessionWatch() {
   return null;
 }
 
+/** Notes the first move away from the screen this load opened on (lib/navHistory.ts). */
+function NavHistoryWatch() {
+  const [location] = useLocation();
+  const first = useRef(location);
+
+  useEffect(() => {
+    if (location !== first.current) markInAppNavigation();
+  }, [location]);
+
+  return null;
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <SurfaceToaster />
         <SessionWatch />
+        <NavHistoryWatch />
         <SurfaceGuard>
           <UpdateGate>
             <Surfaces />
